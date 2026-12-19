@@ -262,6 +262,26 @@ function drawChart() {
   svg += '<text class="tx" text-anchor="end" x="' + (W - R) + '" y="' + (H - 6) + '">Giao dịch gần nhất: ' + fmt(pts[last]) + '</text>';
   box.innerHTML = svg + '</svg>';
 }
+(function () {
+  const p = new URLSearchParams(location.search);
+  if (!p.has("amount")) return;
+  const amount = Number(String(p.get("amount")).replace(/[^\d]/g, ""));
+  const type = p.get("type") === "thu" ? "thu" : "chi";
+  const cats = ["Ăn uống", "Đi lại", "Mua sắm", "Hóa đơn", "Giải trí", "Khác"];
+  const c = p.get("cat");
+  if (amount > 0) {
+    items.push({
+      type, amount, d: today(),
+      cat: type === "chi" ? (cats.includes(c) ? c : "Khác") : "Thu nhập",
+      note: (p.get("note") || "Từ tin nhắn ngân hàng").slice(0, 60)
+    });
+    save();
+    $("msg").textContent = "✅ Đã thêm " + (type === "chi" ? "khoản chi " : "khoản thu ") + fmt(amount) + " từ phím tắt";
+    if (type === "chi" && limit > 0 && spentToday() > limit) $("msg").textContent += " ⚠️ Đã vượt giới hạn hôm nay!";
+  }
+  history.replaceState(null, "", location.pathname);
+})();
+
 render();
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
