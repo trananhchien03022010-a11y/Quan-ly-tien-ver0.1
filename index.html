@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quản lý tiền</title>
+<meta name="theme-color" content="#0b1d3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quản lý tiền">
+<style>
+  :root {
+    --bg:#f4f6f8; --card:#ffffff; --text:#1c1f23; --muted:#6b7280; --line:#e5e7eb;
+    --accent:#2e7d32; --thu:#2e7d32; --chi:#c62828; --bar:#dddddd;
+    box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#121417; --card:#1c2025; --text:#eceff3; --muted:#9aa3ae; --line:#2b3036;
+      --accent:#4caf50; --thu:#66bb6a; --chi:#ef5350; --bar:#333a41; color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#121417; --card:#1c2025; --text:#eceff3; --muted:#9aa3ae; --line:#2b3036;
+    --accent:#4caf50; --thu:#66bb6a; --chi:#ef5350; --bar:#333a41; color-scheme:dark;
+  }
+  html { scroll-padding-top:env(safe-area-inset-top,0px); background:linear-gradient(180deg,#0b1d3a 0%,#173a5e 60%,#1f4d6e 100%) fixed; min-height:100%; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; color:var(--text); max-width:480px; margin:0 auto; padding:16px; }
+  h1 { font-size:22px; margin:8px 0 14px; color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.4); }
+  .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:12px; }
+  .muted { color:var(--muted); font-size:14px; }
+  .balance { font-size:30px; font-weight:700; margin-top:4px; }
+  input, select, button { width:100%; padding:12px; margin-top:8px; font-size:16px; box-sizing:border-box; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); }
+  button { background:var(--accent); color:#fff; border:0; font-weight:600; }
+  .bar { background:var(--bar); border-radius:8px; height:14px; margin-top:10px; overflow:hidden; }
+  .fill { background:var(--accent); height:100%; width:0; transition:width .3s; }
+  ul { list-style:none; padding:0; margin:8px 0 0; }
+  li { display:flex; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--line); }
+  .thu { color:var(--thu); } .chi { color:var(--chi); }
+  .x { background:none; color:var(--muted); width:auto; margin:0 0 0 8px; padding:0 6px; border:0; font-size:16px; }
+  .sum { display:flex; gap:12px; margin-top:8px; font-size:14px; }
+  #chart svg { width:100%; height:auto; display:block; margin-top:8px; }
+  .ln { stroke:var(--accent); fill:none; stroke-width:2.5; stroke-linejoin:round; }
+  .ar { fill:var(--accent); opacity:.15; }
+  .gl { stroke:var(--chi); stroke-dasharray:4 4; stroke-width:1.5; }
+  .zl { stroke:var(--line); stroke-width:1; }
+  .tx { fill:var(--muted); font-size:10px; }
+  .dot { fill:var(--accent); }
+  .catrow { margin-top:12px; }
+  .cathead { display:flex; justify-content:space-between; font-size:14px; }
+  .catrow .bar { margin-top:4px; }
+  .catrow .fill { background:var(--chi); }
+  .fill.over { background:var(--chi); }
+  #snow { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10; }
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<h1>🎄 Quản lý tiền</h1>
+
+<div class="card">
+  <div class="muted">Số dư hiện tại</div>
+  <div class="balance" id="balance">0đ</div>
+  <div class="sum"><span class="thu" id="sumThu"></span><span class="chi" id="sumChi"></span></div>
+</div>
+
+<div class="card">
+  <b>Giới hạn chi tiêu mỗi ngày</b>
+  <input id="limit" type="number" inputmode="numeric" placeholder="Nhập số tiền tối đa mỗi ngày">
+  <div class="bar"><div class="fill" id="limFill"></div></div>
+  <div class="muted" id="limText" style="margin-top:6px"></div>
+</div>
+
+<div class="card">
+  <b>Mục tiêu tiết kiệm</b>
+  <input id="goal" type="number" inputmode="numeric" placeholder="Nhập số tiền mục tiêu">
+  <div class="bar"><div class="fill" id="fill"></div></div>
+  <div class="muted" id="goalText" style="margin-top:6px"></div>
+</div>
+
+<div class="card">
+  <b>Thêm giao dịch</b>
+  <select id="type">
+    <option value="thu">Thu (tiền vào)</option>
+    <option value="chi">Chi (tiền ra)</option>
+  </select>
+  <select id="cat">
+    <option>Ăn uống</option>
+    <option>Đi lại</option>
+    <option>Mua sắm</option>
+    <option>Hóa đơn</option>
+    <option>Giải trí</option>
+    <option>Khác</option>
+  </select>
+  <input id="amount" type="number" inputmode="numeric" placeholder="Số tiền">
+  <input id="note" type="text" placeholder="Ghi chú (ăn uống, lương…)">
+  <button id="add">Thêm</button>
+  <div class="muted" id="msg" style="margin-top:6px"></div>
+</div>
+
+<div class="card">
+  <b>Chi tiêu theo loại</b>
+  <div id="cats"></div>
+</div>
+
+<div class="card">
+  <b>Biểu đồ tiết kiệm</b>
+  <div class="muted">Số dư sau mỗi giao dịch</div>
+  <div id="chart"></div>
+</div>
+
+<div class="card">
+  <b>Lịch sử</b>
+  <ul id="list"></ul>
+</div>
+
+<script>
+let items = [], goal = 0, limit = 0;
+try {
+  items = JSON.parse(localStorage.getItem("items") || "[]");
+  goal = Number(localStorage.getItem("goal") || 0);
+  limit = Number(localStorage.getItem("limit") || 0);
+} catch (e) {}
+const $ = id => document.getElementById(id);
+$("goal").value = goal || "";
+$("limit").value = limit || "";
+const fmt = n => n.toLocaleString("vi-VN") + "đ";
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function save() {
+  try {
+    localStorage.setItem("items", JSON.stringify(items));
+    localStorage.setItem("goal", goal);
+    localStorage.setItem("limit", limit);
+  } catch (e) {}
+  render();
+}
+
+$("add").onclick = () => {
+  const amount = Number($("amount").value);
+  if (!amount || amount <= 0) { $("msg").textContent = "Nhập số tiền hợp lệ nhé!"; return; }
+  $("msg").textContent = "";
+  const type = $("type").value;
+  items.push({ type, amount, d: today(), cat: type === "chi" ? $("cat").value : "Thu nhập", note: $("note").value.trim() || "(không ghi chú)" });
+  $("amount").value = ""; $("note").value = "";
+  save();
+  if (type === "chi" && limit > 0 && spentToday() > limit) $("msg").textContent = "⚠️ Bạn đã vượt giới hạn chi tiêu hôm nay!";
+};
+$("goal").addEventListener("input", e => { goal = Number(e.target.value) || 0; save(); });
+$("list").addEventListener("click", e => {
+  const i = e.target.dataset.i;
+  if (i !== undefined) { items.splice(Number(i), 1); save(); }
+});
+
+function render() {
+  const thu = items.filter(x => x.type === "thu").reduce((s, x) => s + x.amount, 0);
+  const chi = items.filter(x => x.type === "chi").reduce((s, x) => s + x.amount, 0);
+  const balance = thu - chi;
+  $("balance").textContent = fmt(balance);
+  $("sumThu").textContent = "Thu: " + fmt(thu);
+  $("sumChi").textContent = "Chi: " + fmt(chi);
+  const pct = goal > 0 ? Math.max(0, Math.min(100, balance / goal * 100)) : 0;
+  $("fill").style.width = pct + "%";
+  $("goalText").textContent = goal > 0
+    ? "Đã đạt " + pct.toFixed(0) + "% mục tiêu, còn thiếu " + fmt(Math.max(0, goal - balance))
+    : "Chưa đặt mục tiêu";
+  drawChart();
+  drawCats();
+  drawLimit();
+  $("list").innerHTML = items.map((x, i) =>
+    `<li><span>${esc(x.note)} <span class="muted">· ${esc(x.cat || (x.type === "thu" ? "Thu nhập" : "Khác"))}</span></span><span class="${x.type}">${x.type === "thu" ? "+" : "-"}${fmt(x.amount)}<button class="x" data-i="${i}" aria-label="Xóa">✕</button></span></li>`
+  ).reverse().join("") || '<li class="muted">Chưa có giao dịch nào</li>';
+}
+function today() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function spentToday() {
+  return items.filter(x => x.type === "chi" && x.d === today()).reduce((s, x) => s + x.amount, 0);
+}
+function drawLimit() {
+  const s = spentToday(), fill = $("limFill");
+  if (limit > 0) {
+    fill.style.width = Math.min(100, s / limit * 100) + "%";
+    fill.classList.toggle("over", s > limit);
+    $("limText").textContent = s > limit
+      ? "⚠️ Hôm nay đã chi " + fmt(s) + ", vượt giới hạn " + fmt(s - limit)
+      : "Hôm nay đã chi " + fmt(s) + " / " + fmt(limit) + ", còn được chi " + fmt(limit - s);
+  } else {
+    fill.style.width = "0"; fill.classList.remove("over");
+    $("limText").textContent = "Hôm nay đã chi " + fmt(s) + " (chưa đặt giới hạn)";
+  }
+}
+$("limit").addEventListener("input", e => { limit = Number(e.target.value) || 0; save(); });
+
+(function () {
+  const cv = $("snow"), ctx = cv.getContext("2d");
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W = 0, H = 0; const flakes = [];
+  function size() {
+    const r = window.devicePixelRatio || 1;
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * r; cv.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0);
+  }
+  size(); window.addEventListener("resize", size);
+  for (let i = 0; i < 70; i++) flakes.push({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 3, s: 0.5 + Math.random() * 1.2, p: Math.random() * 6.28 });
+  let t = 0;
+  function frame() {
+    ctx.clearRect(0, 0, W, H); t += 0.01;
+    ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.shadowColor = "rgba(100,150,220,.7)"; ctx.shadowBlur = 3;
+    for (const f of flakes) {
+      f.y += f.s; f.x += Math.sin(t + f.p) * 0.5;
+      if (f.y > H + 5) { f.y = -5; f.x = Math.random() * W; }
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+    }
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+$("cat").style.display = "none";
+$("type").addEventListener("change", () => { $("cat").style.display = $("type").value === "chi" ? "" : "none"; });
+
+function drawCats() {
+  const box = $("cats"), m = {}; let tot = 0;
+  items.forEach(x => { if (x.type !== "chi") return; const c = x.cat || "Khác"; m[c] = (m[c] || 0) + x.amount; tot += x.amount; });
+  const rows = Object.entries(m).sort((a, b) => b[1] - a[1]);
+  if (!rows.length) { box.innerHTML = '<div class="muted" style="margin-top:8px">Chưa có khoản chi nào</div>'; return; }
+  box.innerHTML = rows.map(([c, v]) => {
+    const p = v / tot * 100;
+    return '<div class="catrow"><div class="cathead"><span>' + esc(c) + '</span><span>' + fmt(v) + ' (' + p.toFixed(0) + '%)</span></div><div class="bar"><div class="fill" style="width:' + p + '%"></div></div></div>';
+  }).join("") + '<div class="muted" style="margin-top:10px">Chi nhiều nhất: ' + esc(rows[0][0]) + '</div>';
+}
+
+function drawChart() {
+  const box = $("chart");
+  if (!items.length) { box.innerHTML = '<div class="muted" style="margin-top:8px">Thêm giao dịch để xem biểu đồ</div>'; return; }
+  let b = 0; const pts = [0];
+  items.forEach(x => { b += x.type === "thu" ? x.amount : -x.amount; pts.push(b); });
+  const W = 320, H = 170, L = 8, R = 8, T = 14, B = 22;
+  let max = Math.max(0, ...pts, goal), min = Math.min(0, ...pts);
+  if (max === min) max = min + 1;
+  const X = i => L + (W - L - R) * i / (pts.length - 1);
+  const Y = v => T + (H - T - B) * (max - v) / (max - min);
+  const line = pts.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join(" ");
+  const last = pts.length - 1;
+  const area = line + " L" + X(last).toFixed(1) + " " + Y(0).toFixed(1) + " L" + X(0).toFixed(1) + " " + Y(0).toFixed(1) + " Z";
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Biểu đồ số dư">';
+  svg += '<line class="zl" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0) + '" y2="' + Y(0) + '"/>';
+  if (goal > 0) {
+    svg += '<line class="gl" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(goal) + '" y2="' + Y(goal) + '"/>';
+    svg += '<text class="tx" x="' + L + '" y="' + (Y(goal) - 4) + '">Mục tiêu: ' + fmt(goal) + '</text>';
+  }
+  svg += '<path class="ar" d="' + area + '"/><path class="ln" d="' + line + '"/>';
+  svg += '<circle class="dot" cx="' + X(last) + '" cy="' + Y(pts[last]) + '" r="4"/>';
+  svg += '<text class="tx" x="' + L + '" y="' + (H - 6) + '">Bắt đầu</text>';
+  svg += '<text class="tx" text-anchor="end" x="' + (W - R) + '" y="' + (H - 6) + '">Giao dịch gần nhất: ' + fmt(pts[last]) + '</text>';
+  box.innerHTML = svg + '</svg>';
+}
+render();
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+</script>
+</body>
+</html>
